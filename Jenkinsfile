@@ -22,7 +22,7 @@ pipeline {
     string(
       name: 'ECR_REPO',
       defaultValue: '',
-      description: 'ECR repository URL — `terraform output -raw ecr_repository_url`'
+      description: 'ECR repository URL — `terraform output -raw ecr_repository_url`. Leave EMPTY to build locally without pushing, which is useful before the AWS side exists.'
     )
     string(
       name: 'DEPLOY_HOST',
@@ -56,7 +56,15 @@ pipeline {
             script: 'git rev-parse --short=12 HEAD',
             returnStdout: true
           ).trim()
-          echo "Building ${env.IMAGE_TAG}"
+
+          // With no ECR repository given, tag locally instead. That lets the
+          // whole verify-and-build path run before any AWS resource exists —
+          // a pipeline you cannot execute until the infrastructure is up is a
+          // pipeline you cannot debug.
+          env.IMAGE_NAME = params.ECR_REPO?.trim() ? params.ECR_REPO.trim() : 'eclat-perfume-shop'
+          env.WILL_PUSH  = params.ECR_REPO?.trim() ? 'yes' : 'no'
+
+          echo "Building ${env.IMAGE_NAME}:${env.IMAGE_TAG}  (push: ${env.WILL_PUSH})"
         }
       }
     }
@@ -105,6 +113,7 @@ pipeline {
     }
 
     stage('Push') {
+      when { expression { return params.ECR_REPO?.trim() } }
       steps {
         withCredentials([usernamePassword(
           credentialsId: 'aws-credentials',
@@ -124,7 +133,9 @@ pipeline {
     }
 
     stage('Deploy') {
-      when { expression { return params.DEPLOY && params.DEPLOY_HOST?.trim() } }
+      when {
+        expression { return params.DEPLOY && params.DEPLOY_HOST?.trim() && params.ECR_REPO?.trim() }
+      }
       steps {
         sshagent(credentials: ['ec2-ssh-key']) {
           // The host pulls from ECR using its own IAM instance role, so no AWS
@@ -133,14 +144,16 @@ pipeline {
             set -eu
             ssh -o StrictHostKeyChecking=accept-new \
                 ec2-user@"$DEPLOY_HOST" \
-                "sudo /opt/eclat/deploy.sh ${ECR_REPO}:${IMAGE_TAG}"
+                "sudo /opt/eclat/deploy.sh ${IMAGE_NAME}:${IMAGE_TAG}"
           '''
         }
       }
     }
 
     stage('Smoke test') {
-      when { expression { return params.DEPLOY && params.DEPLOY_HOST?.trim() } }
+      when {
+        expression { return params.DEPLOY && params.DEPLOY_HOST?.trim() && params.ECR_REPO?.trim() }
+      }
       steps {
         // deploy.sh already health-checks from inside the box; this proves the
         // site is reachable from outside it, through the security group.
@@ -167,7 +180,11 @@ pipeline {
       sh 'docker image prune -f --filter "until=168h" || true'
       cleanWs()
     }
-    success { echo "✅ ${env.IMAGE_TAG} deployed" }
+    success {
+      echo(env.WILL_PUSH == 'yes'
+        ? "✅ ${env.IMAGE_NAME}:${env.IMAGE_TAG} built and pushed"
+        : "✅ ${env.IMAGE_NAME}:${env.IMAGE_TAG} built locally (no ECR_REPO given, so nothing was pushed)")
+    }
     failure { echo "❌ Build failed — the previous version is still serving (deploy.sh rolls back)." }
   }
 }
