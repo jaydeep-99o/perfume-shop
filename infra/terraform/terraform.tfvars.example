@@ -5,7 +5,12 @@
 #   curl ifconfig.me
 allowed_ssh_cidr = "203.0.113.4/32"
 
+# Where cost alerts go. Leave empty and NO budget is created — which also means
+# nothing will warn you if a free-tier allowance runs out and billing starts.
+budget_alert_email = "you@example.com"
+
 # Defaults shown; uncomment to override.
+# monthly_budget_usd  = 5
 # aws_region          = "ap-south-1"
 # project             = "eclat"
 # instance_type       = "t3.micro"

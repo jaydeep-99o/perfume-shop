@@ -71,3 +71,28 @@ variable "ecr_keep_last_n_images" {
   type        = number
   default     = 10
 }
+
+variable "budget_alert_email" {
+  description = <<-EOT
+    Email to warn when spending approaches the monthly limit. Leave empty to
+    create no budget at all.
+
+    Strongly recommended. Nothing else in this configuration will tell you that
+    the free tier lapsed; the instance simply keeps running and billing.
+  EOT
+  type        = string
+  default     = ""
+}
+
+variable "monthly_budget_usd" {
+  description = <<-EOT
+    Monthly spend limit, in USD, that triggers the alerts.
+
+    The default is deliberately low. Inside the free tier this stack should cost
+    about $0, so anything approaching $5 means an assumption broke — and that is
+    exactly when you want to hear about it.
+  EOT
+  type        = number
+  default     = 5
+}
+
