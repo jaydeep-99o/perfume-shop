@@ -104,8 +104,8 @@ pipeline {
             docker build \
               --build-arg VITE_SUPABASE_URL="$SUPABASE_URL_VAL" \
               --build-arg VITE_SUPABASE_ANON_KEY="$SUPABASE_ANON_VAL" \
-              -t "${ECR_REPO}:${IMAGE_TAG}" \
-              -t "${ECR_REPO}:latest" \
+              -t "${IMAGE_NAME}:${IMAGE_TAG}" \
+              -t "${IMAGE_NAME}:latest" \
               .
           '''
         }
@@ -122,11 +122,11 @@ pipeline {
         )]) {
           sh '''
             set -eu
-            registry="${ECR_REPO%%/*}"
+            registry="${IMAGE_NAME%%/*}"
             aws ecr get-login-password --region "$AWS_REGION" \
               | docker login --username AWS --password-stdin "$registry"
-            docker push "${ECR_REPO}:${IMAGE_TAG}"
-            docker push "${ECR_REPO}:latest"
+            docker push "${IMAGE_NAME}:${IMAGE_TAG}"
+            docker push "${IMAGE_NAME}:latest"
           '''
         }
       }
