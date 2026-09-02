@@ -1,0 +1,41 @@
+# Local Jenkins.
+#
+#   cp .env.example .env      # then edit — the admin password is required
+#   docker compose up -d --build
+#
+# Then open http://localhost:8080 and sign in with the credentials from .env.
+# There is no "initial admin password" step: the account is created
+# declaratively by casc.yaml on first boot.
+
+services:
+  jenkins:
+    build:
+      context: .
+    image: eclat-jenkins:local
+    container_name: eclat-jenkins
+    ports:
+      # Bound to the LOOPBACK interface deliberately. A plain "8080:8080"
+      # listens on every interface, which would expose a controller holding
+      # your AWS keys — and a mounted Docker socket — to the whole network.
+      - "127.0.0.1:8080:8080"
+    volumes:
+      # Jenkins home — keeps jobs, credentials and history across restarts.
+      - jenkins_home:/var/jenkins_home
+      # The host's Docker daemon. This is what lets the pipeline build images.
+      #
+      # SECURITY: access to this socket is effectively root on the host. That is
+      # the accepted trade-off for a local build box, and the reason the port
+      # above is loopback-only and casc.yaml requires a login. Never mount it
+      # into a Jenkins that runs untrusted pull-request code.
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      JENKINS_OPTS: --prefix=
+      TZ: Asia/Kolkata
+      # Consumed by casc.yaml. No defaults: a missing password should fail the
+      # boot loudly rather than quietly produce an open Jenkins.
+      JENKINS_ADMIN_ID: ${JENKINS_ADMIN_ID:?set JENKINS_ADMIN_ID in jenkins/.env}
+      JENKINS_ADMIN_PASSWORD: ${JENKINS_ADMIN_PASSWORD:?set JENKINS_ADMIN_PASSWORD in jenkins/.env}
+    restart: unless-stopped
+
+volumes:
+  jenkins_home:

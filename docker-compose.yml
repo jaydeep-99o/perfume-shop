@@ -1,0 +1,39 @@
+# Local production-parity run: builds the image and serves the whole store —
+# 3D front end and API — from one container on http://localhost:3000
+#
+#   docker compose up --build
+#
+# For day-to-day development prefer `npm run dev` + `npm run dev:server`, which
+# give you hot reload. This is for verifying the *image* behaves.
+
+services:
+  app:
+    build:
+      context: .
+      args:
+        # Baked into the JS bundle at build time (see Dockerfile).
+        VITE_SUPABASE_URL: ${VITE_SUPABASE_URL:-}
+        VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY:-}
+    image: eclat-perfume-shop:local
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+    env_file:
+      # Server-side secrets stay OUT of the image and are injected at run time.
+      # `required: false` so the stack still starts with no keys — you get the
+      # 3D store with checkout disabled, which is a useful thing to be able to do.
+      - path: .env.local
+        required: false
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3

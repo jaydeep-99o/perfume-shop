@@ -1,0 +1,43 @@
+# Build context hygiene: everything here is either rebuilt inside the image,
+# irrelevant to it, or must never be baked into a layer.
+
+# Reinstalled with `npm ci` inside the build stage — and a Windows/macOS
+# node_modules would poison a Linux image with the wrong native binaries.
+node_modules
+
+# Build output — regenerated in the image.
+dist
+dist-server
+*.tsbuildinfo
+
+# SECRETS. An .env copied into a layer stays in the image history forever,
+# readable by anyone who can pull it.
+.env
+.env.*
+!.env.example
+
+# Version control and CI.
+.git
+.gitignore
+.github
+
+# Infra — not part of the application image.
+infra
+jenkins
+Jenkinsfile
+docker-compose.yml
+jenkins-compose.yml
+.dockerignore
+Dockerfile
+
+# Editor / OS noise.
+.vscode
+.idea
+.DS_Store
+Thumbs.db
+*.log
+.vite
+.cache
+coverage
+.eslintcache
+.vercel

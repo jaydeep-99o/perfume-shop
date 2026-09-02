@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../store/useAuth';
 import { supabase } from '../lib/supabase';
+import { formatRupees } from '../lib/pricing';
 
 type OrderItem = { name: string; qty: number; unit_amount: number };
 type Order = {
@@ -20,28 +21,44 @@ export default function AccountPanel() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
 
-  const [orders, setOrders] = useState<Order[] | null>(null);
-  const [ordersError, setOrdersError] = useState<string | null>(null);
+  // The result is tagged with the user it belongs to, so "still loading" is
+  // derived by comparing tags rather than by blanking the state at the top of
+  // the effect. Clearing it there would be a synchronous setState in an effect
+  // body — a cascading render, and the thing that made this component's data
+  // flow hard to follow.
+  const [result, setResult] = useState<{
+    userId: string;
+    orders: Order[] | null;
+    error: string | null;
+  } | null>(null);
+
+  const userId = user?.id ?? null;
 
   // Load this customer's order history once they're signed in.
   useEffect(() => {
-    if (!open || !user || !supabase) return;
+    if (!open || !userId || !supabase) return;
     let cancelled = false;
-    setOrders(null);
-    setOrdersError(null);
     supabase
       .from('orders')
       .select('id, created_at, amount_total, currency, status, order_items(name, qty, unit_amount)')
       .order('created_at', { ascending: false })
       .then(({ data, error: e }) => {
         if (cancelled) return;
-        if (e) setOrdersError(e.message);
-        else setOrders((data ?? []) as Order[]);
+        setResult({
+          userId,
+          orders: e ? null : ((data ?? []) as Order[]),
+          error: e ? e.message : null,
+        });
       });
     return () => {
       cancelled = true;
     };
-  }, [open, user]);
+  }, [open, userId]);
+
+  // Anything tagged with a different user is a previous session's data.
+  const current = result && result.userId === userId ? result : null;
+  const orders = current?.orders ?? null;
+  const ordersError = current?.error ?? null;
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -140,7 +157,7 @@ export default function AccountPanel() {
                       <div className="order-top">
                         <span>{new Date(o.created_at).toLocaleDateString()}</span>
                         <span className="amt">
-                          ${Number(o.amount_total).toFixed(2)}
+                          {formatRupees(Number(o.amount_total))}
                         </span>
                       </div>
                       <div className="order-items">

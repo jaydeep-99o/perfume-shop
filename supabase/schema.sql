@@ -4,7 +4,7 @@
 -- paste → Run. Row Level Security (RLS) is ON for every table:
 --   • customers can read ONLY their own orders
 --   • product writes are admin-only
---   • order rows are inserted only by the server-side webhook (service-role key,
+--   • order rows are inserted only by the server (service-role key,
 --     which bypasses RLS) — never by the browser
 -- This follows least-privilege / deny-by-default. Review before production.
 
@@ -92,17 +92,23 @@ create policy "products: admin delete" on public.products
   for delete using (public.is_admin());
 
 -- ===========================================================================
--- orders + order_items — written by the Stripe webhook (service role only).
+-- orders + order_items — written server-side only (service role key).
+--
+-- `razorpay_order_id` is UNIQUE and that is load-bearing: both the webhook and
+-- /api/verify try to store the same order, and the resulting unique_violation
+-- is how the second one knows to do nothing. Dropping the constraint would
+-- duplicate every order.
 -- ===========================================================================
 create table if not exists public.orders (
-  id                uuid primary key default gen_random_uuid(),
-  stripe_session_id text unique,
-  user_id           uuid references auth.users(id) on delete set null,
-  email             text,
-  amount_total      numeric(10,2),
-  currency          text default 'usd',
-  status            text not null default 'paid',
-  created_at        timestamptz not null default now()
+  id                  uuid primary key default gen_random_uuid(),
+  razorpay_order_id   text unique,
+  razorpay_payment_id text,
+  user_id             uuid references auth.users(id) on delete set null,
+  email               text,
+  amount_total        numeric(10,2),
+  currency            text default 'inr',
+  status              text not null default 'paid',
+  created_at          timestamptz not null default now()
 );
 
 create table if not exists public.order_items (
@@ -117,7 +123,7 @@ create table if not exists public.order_items (
 alter table public.orders enable row level security;
 alter table public.order_items enable row level security;
 
--- No INSERT policy for normal users: the webhook writes with the service-role
+-- No INSERT policy for normal users: the server writes with the service-role
 -- key, which bypasses RLS. Customers (and admins) may only READ.
 create policy "orders: read own or admin" on public.orders
   for select using (user_id = auth.uid() or public.is_admin());

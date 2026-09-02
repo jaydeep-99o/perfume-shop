@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.server.tsbuildinfo",
+    "target": "es2023",
+    "lib": ["ES2023"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+
+    /* Emit — the client configs are noEmit; this one produces the runtime. */
+    "outDir": "dist-server",
+    "rootDir": ".",
+    "sourceMap": true,
+
+    /* Money-handling code gets the strict treatment. */
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  /* Only the isomorphic bits of `src` are pulled in — anything touching
+     `import.meta.env` or the DOM would not compile under the Node target. */
+  "include": ["server/**/*.ts", "src/data/perfumes.ts", "src/lib/pricing.ts"]
+}

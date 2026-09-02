@@ -22,13 +22,30 @@ coverage
 .eslintcache
 
 # ─────────────────────── Secrets & env (NEVER commit) ────────────────────
-# Real keys (Stripe, Supabase service-role, etc.) live only in these files.
+# Real keys (Razorpay secrets, Supabase service-role, Jenkins admin password)
+# live only in these files. `.env.example` templates are the exception.
 .env
 .env.*
 !.env.example
 
-# ───────────────────────────── Vercel ───────────────────────────────────
-.vercel
+# ───────────────────────── Terraform (NEVER commit) ─────────────────────
+# State files record every managed value in PLAINTEXT and can contain account
+# ids and resource details. `.terraform/` holds downloaded providers (~500 MB).
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+# Real variable values; the .example is committed instead.
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+.terraformrc
+terraform.rc
+
+# ───────────────────────── Server build output ──────────────────────────
+dist-server
 
 # ─────────────────────── Supabase (local dev) ───────────────────────────
 supabase/.branches

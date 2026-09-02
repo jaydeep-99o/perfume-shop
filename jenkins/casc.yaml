@@ -1,0 +1,38 @@
+# Jenkins Configuration as Code.
+#
+# This file is why the setup wizard is disabled: security is configured
+# declaratively here instead of being clicked through once and forgotten.
+#
+# Without it, `runSetupWizard=false` leaves Jenkins with NO security realm —
+# unauthenticated full admin. On a controller that mounts the host's Docker
+# socket, that is equivalent to handing out root, so this is not optional.
+
+jenkins:
+  systemMessage: "MAISON ÉCLAT — build controller (local)"
+  numExecutors: 2
+
+  securityRealm:
+    local:
+      # No self-registration: the only accounts are the ones declared here.
+      allowsSignup: false
+      users:
+        - id: "${JENKINS_ADMIN_ID}"
+          # Read from the environment — never hardcode a password in a file
+          # that lives in version control. See .env.example.
+          password: "${JENKINS_ADMIN_PASSWORD}"
+
+  authorizationStrategy:
+    loggedInUsersCanDoAnything:
+      # Anonymous users get nothing, not even read. The pipeline builds images
+      # with the host's Docker daemon; there is no such thing as a harmless
+      # read-only peek at that.
+      allowAnonymousRead: false
+
+  # Agents talk to the controller over an inbound port; we run everything on
+  # the controller itself, so leave it off.
+  slaveAgentPort: -1
+
+unclassified:
+  location:
+    url: "http://localhost:8080/"
+    adminAddress: "not-configured@example.com"

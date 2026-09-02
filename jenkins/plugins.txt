@@ -1,0 +1,13 @@
+# Minimum set for this pipeline.
+
+# Declarative security + config. Without this the disabled setup wizard would
+# leave Jenkins wide open — see casc.yaml.
+configuration-as-code
+
+workflow-aggregator
+git
+credentials-binding
+ssh-agent
+pipeline-stage-view
+timestamper
+ws-cleanup
